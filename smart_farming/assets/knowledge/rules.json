@@ -1,0 +1,152 @@
+{
+  "version": 1,
+  "meta": {
+    "status": "contoh_struktur_belum_divalidasi",
+    "catatan": "Semua aturan di berkas ini turunan dari logika yang sudah ada di kode repo (models.dart Farm.statusOf dan ai_service.dart). Nilai CF adalah placeholder dan BELUM divalidasi pakar. Jangan dipakai sebagai rekomendasi agronomi sebelum divalidasi."
+  },
+  "rules": [
+    {
+      "id": "R-TANAH-01",
+      "topic": "irigasi",
+      "if": [
+        {"fact": "soil_moisture", "op": "<", "value": {"fact": "moisture_threshold"}}
+      ],
+      "then": {"fact": "tanah_kering", "cf": 0.9},
+      "explain": "Kelembapan tanah di bawah ambang batas lahan.",
+      "source": {"type": "kode_repo", "ref": "models.dart Farm.statusOf (soilMoisture < moistureThreshold = low)"},
+      "validated": false
+    },
+    {
+      "id": "R-TANAH-02",
+      "topic": "irigasi",
+      "if": [
+        {"fact": "soil_moisture", "op": ">", "value": 85}
+      ],
+      "then": {"fact": "tanah_terlalu_basah", "cf": 0.9},
+      "explain": "Kelembapan tanah di atas 85%.",
+      "source": {"type": "kode_repo", "ref": "models.dart Farm.statusOf (soilMoisture > 85 = high)"},
+      "validated": false
+    },
+    {
+      "id": "R-HUJAN-01",
+      "topic": "cuaca",
+      "if": [
+        {"fact": "rain", "op": ">", "value": 1}
+      ],
+      "then": {"fact": "hujan_terdeteksi", "cf": 0.8},
+      "explain": "Curah hujan terdeteksi lebih dari 1 mm.",
+      "source": {"type": "kode_repo", "ref": "ai_service.dart _localAnswer (rain > 1 = indikasi hujan)"},
+      "validated": false
+    },
+    {
+      "id": "R-SUHU-01",
+      "topic": "cuaca",
+      "if": [
+        {"fact": "temperature", "op": ">", "value": 34}
+      ],
+      "then": {"fact": "suhu_tinggi", "cf": 0.9},
+      "explain": "Suhu udara di atas 34 °C.",
+      "source": {"type": "kode_repo", "ref": "models.dart Farm.statusOf (temperature > 34 = high)"},
+      "validated": false
+    },
+    {
+      "id": "R-SUHU-02",
+      "topic": "cuaca",
+      "if": [
+        {"fact": "temperature", "op": "<", "value": 18}
+      ],
+      "then": {"fact": "suhu_rendah", "cf": 0.9},
+      "explain": "Suhu udara di bawah 18 °C.",
+      "source": {"type": "kode_repo", "ref": "models.dart Farm.statusOf (temperature < 18 = low)"},
+      "validated": false
+    },
+    {
+      "id": "R-UDARA-01",
+      "topic": "cuaca",
+      "if": [
+        {"fact": "humidity", "op": "<", "value": 40}
+      ],
+      "then": {"fact": "udara_kering", "cf": 0.8},
+      "explain": "Kelembapan udara di bawah 40%.",
+      "source": {"type": "kode_repo", "ref": "models.dart Farm.statusOf (humidity < 40 = low)"},
+      "validated": false
+    },
+    {
+      "id": "R-IRIG-01",
+      "topic": "irigasi",
+      "if": [
+        {"fact": "tanah_kering", "op": "==", "value": true}
+      ],
+      "then": {
+        "fact": "butuh_irigasi",
+        "cf": 0.8,
+        "message": "Tanah tergolong kering; penyiraman disarankan."
+      },
+      "explain": "Tanah kering berarti lahan butuh irigasi.",
+      "source": {"type": "kode_repo", "ref": "ai_service.dart _localAnswer (di bawah ambang: penyiraman disarankan)"},
+      "validated": false
+    },
+    {
+      "id": "R-IRIG-02",
+      "topic": "irigasi",
+      "if": [
+        {"fact": "butuh_irigasi", "op": "==", "value": true},
+        {"fact": "hujan_terdeteksi", "op": "==", "value": true}
+      ],
+      "then": {
+        "fact": "tunda_irigasi",
+        "cf": 0.7,
+        "message": "Ada indikasi hujan; tunda irigasi dan pantau lagi."
+      },
+      "explain": "Lahan butuh air tetapi hujan terdeteksi.",
+      "source": {"type": "kode_repo", "ref": "ai_service.dart _localAnswer (ada indikasi hujan: tunda irigasi terjadwal)"},
+      "validated": false
+    },
+    {
+      "id": "R-IRIG-03",
+      "topic": "irigasi",
+      "if": [
+        {"fact": "butuh_irigasi", "op": "==", "value": true},
+        {"fact": "rain", "op": "<=", "value": 1}
+      ],
+      "then": {
+        "fact": "siram_sekarang",
+        "cf": 0.85,
+        "message": "Tanah kering dan tidak ada hujan; siram sekarang."
+      },
+      "explain": "Lahan butuh air dan tidak ada hujan.",
+      "source": {"type": "kode_repo", "ref": "ai_service.dart _localAnswer (cenderung kering: irigasi tetap jalan)"},
+      "validated": false
+    },
+    {
+      "id": "R-SARAN-01",
+      "topic": "cuaca",
+      "if": [
+        {"fact": "suhu_tinggi", "op": "==", "value": true}
+      ],
+      "then": {
+        "fact": "saran_naungan",
+        "cf": 0.7,
+        "message": "Suhu tinggi; pertimbangkan naungan atau penyiraman pagi lebih awal."
+      },
+      "explain": "Suhu tinggi dapat membebani tanaman.",
+      "source": {"type": "kode_repo", "ref": "ai_service.dart _localAnswer (suhu tinggi: naungan atau siram pagi)"},
+      "validated": false
+    },
+    {
+      "id": "R-SARAN-02",
+      "topic": "cuaca",
+      "if": [
+        {"fact": "suhu_rendah", "op": "==", "value": true}
+      ],
+      "then": {
+        "fact": "saran_kurangi_siram",
+        "cf": 0.6,
+        "message": "Suhu rendah; pertumbuhan bisa melambat, kurangi penyiraman."
+      },
+      "explain": "Suhu rendah memperlambat pertumbuhan.",
+      "source": {"type": "kode_repo", "ref": "ai_service.dart _localAnswer (suhu rendah: kurangi penyiraman)"},
+      "validated": false
+    }
+  ]
+}
