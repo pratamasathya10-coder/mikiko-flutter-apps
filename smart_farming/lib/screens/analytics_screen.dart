@@ -5,6 +5,7 @@ import '../models/models.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
 import '../widgets/metric_chart.dart';
+import '../analytics/series_stats.dart';
 
 class AnalyticsScreen extends StatefulWidget {
   const AnalyticsScreen({super.key});
@@ -93,6 +94,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                 ? metric.history.sublist(metric.history.length - _hours)
                 : metric.history;
             final color = status.color;
+                      final stats = SeriesStats.of(points.map((p) => p.value).toList());
             return Padding(
               padding: const EdgeInsets.only(bottom: 14),
               child: AppCard(
@@ -116,6 +118,16 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                     ),
                     const SizedBox(height: 12),
                     MetricLineChart(points: points, color: color, height: 140),
+                    if (stats != null) ...<Widget>[
+                      const SizedBox(height: 10),
+                      Text(
+                        'Min ${stats.min.toStringAsFixed(1)} • '
+                        'Maks ${stats.max.toStringAsFixed(1)} • '
+                        'Rata-rata ${stats.mean.toStringAsFixed(1)} ${type.unit} • '
+                        'Tren ${stats.trendLabel}',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
                   ],
                 ),
               ),
