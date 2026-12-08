@@ -4,6 +4,13 @@ import 'package:http/http.dart' as http;
 
 import '../models/models.dart';
 
+import 'package:flutter/services.dart' show rootBundle;
+
+import '../expert/inference_engine.dart';
+import '../expert/rule.dart';
+
+import '../expert/farm_facts.dart';
+
 /// Asisten chatbot AI untuk smart farming.
 ///
 /// MVP ini berjalan **offline** memakai mesin aturan (rule-based) yang
@@ -19,7 +26,47 @@ class AiAssistantService {
   /// Contoh: `http://10.0.2.2:11434/api/generate` (Ollama dari emulator Android).
   final String? endpoint;
   final String model;
+  InferenceEngine? _expert;
+  bool _expertLoaded = false;
 
+  /// Memuat basis pengetahuan sistem pakar dari assets (sekali saja).
+  /// Bila gagal, mengembalikan null dan asisten memakai mesin aturan lama.
+  Future<InferenceEngine?> _loadExpert() async {
+    if (_expertLoaded) return _expert;
+    _expertLoaded = true;
+    try {
+      final text = await rootBundle.loadString('assets/knowledge/rules.json');
+      _expert = InferenceEngine(parseRules(text));
+    } catch (_) {
+      _expert = null;
+    }
+    return _expert;
+  }
+
+    bool _isIrrigationQuestion(String prompt) {
+    final q = prompt.toLowerCase();
+    return ['siram', 'air', 'kelembapan tanah', 'soil', 'kering', 'irigasi']
+        .any(q.contains);
+  }
+
+  /// Rekomendasi sistem pakar beserta alasannya (aturan yang aktif).
+  String _expertReasoning(InferenceResult result) {
+    const order = ['tunda_irigasi', 'siram_sekarang', 'butuh_irigasi'];
+    for (final fact in order) {
+      if (!result.holds(fact)) continue;
+      final rules = result.whyFact(fact);
+      final pct = (result.cfOf(fact) * 100).round();
+      final lines = <String>[
+        '• ${rules.first.rule.message ?? fact} (keyakinan $pct%)',
+      ];
+      for (final f in rules) {
+        lines.add('   alasan: ${f.rule.explain} [${f.rule.id}]');
+      }
+      return 'Penalaran sistem pakar:\n${lines.join('\n')}';
+    }
+    return '';
+  }
+  
   List<String> get suggestions => const <String>[
         'Bagaimana kondisi kebun saya sekarang?',
         'Apakah tanahnya perlu disiram?',
@@ -43,8 +90,12 @@ class AiAssistantService {
         // Abaikan dan pakai mesin aturan lokal.
       }
     }
-    return _localAnswer(trimmed, farm);
-  }
+      final answer = _localAnswer(trimmed, farm);
+      final expert = await _loadExpert();
+      if (expert == null || !_isIrrigationQuestion(trimmed)) return answer;
+      final reasoning = _expertReasoning(expert.run(factsFromFarm(farm)));
+      return reasoning.isEmpty ? answer : '$answer\n\n$reasoning';
+    }
 
   Future<String?> _callRemote(String prompt, Farm farm) async {
     final response = await http
